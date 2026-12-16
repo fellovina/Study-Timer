@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Study Timer for Each Module</title>
+<title>Timer Belajar per Modul</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f6f5e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Timer Belajar">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="Aplikasi timer belajar: satu kartu per modul dengan tombol Start dan Stop, total waktu belajar tiap modul, dan riwayat sesi. Dibuat untuk tablet, mirip stopwatch atau time tracker seperti Toggl. Data tersimpan di browser.">
 <style>
 :root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mute:#6b6a66;--line:#e3e1da;--acc:#2f6f5e;--accink:#fff;--stop:#c0392b}
@@ -31,6 +36,50 @@ h1{font-size:26px;margin:0}
   </div>
   <div class="sum"><span>Total hari ini</span><b id="today">0j 00m</b></div>
 </header>
+<style>
+.cat{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 18px;margin-bottom:16px}
+.cat svg{width:150px;height:auto;flex:none;overflow:visible}
+#catMsg{font-size:15px;color:var(--mute)}
+.cat .eyes-open,.cat .book{display:none}
+.cat.awake .eyes-open,.cat.awake .book{display:block}
+.cat.awake .eyes-closed,.cat.awake .zzz{display:none}
+.cat .body{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 3.5s ease-in-out infinite}
+.cat.awake .body{animation:none}
+.cat .tail{transform-box:fill-box;transform-origin:90% 90%}
+.cat.awake .tail{animation:wag 1s ease-in-out infinite alternate}
+.cat .eyes-open{transform-box:fill-box;transform-origin:50% 50%;animation:blink 4s infinite}
+.cat .zzz{font:700 15px system-ui,sans-serif;fill:var(--mute);opacity:0;animation:zz 3s ease-in-out infinite}
+.cat .zzz.z2{animation-delay:1s;font-size:12px}
+@keyframes breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.05)}}
+@keyframes wag{from{transform:rotate(-14deg)}to{transform:rotate(16deg)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@keyframes zz{0%{opacity:0;transform:translateY(6px)}40%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+</style>
+<div class="cat" id="cat">
+<svg viewBox="0 0 200 130" aria-hidden="true">
+<ellipse cx="100" cy="123" rx="72" ry="5" fill="#000" opacity=".08"/>
+<path class="tail" d="M54 102 C22 102 14 64 34 58" fill="none" stroke="#e0a05a" stroke-width="12" stroke-linecap="round"/>
+<g class="body">
+<ellipse cx="98" cy="97" rx="48" ry="26" fill="#e9b072"/>
+<path d="M78 74 q4 8 0 14 M94 71 q4 8 0 14 M110 72 q4 8 0 14" stroke="#c98a4a" stroke-width="4" fill="none" stroke-linecap="round"/>
+<ellipse cx="124" cy="119" rx="12" ry="6" fill="#e9b072"/>
+<ellipse cx="146" cy="119" rx="12" ry="6" fill="#e9b072"/>
+</g>
+<g class="head">
+<polygon points="128,52 133,26 151,43" fill="#e9b072"/><polygon points="132,47 135,34 144,43" fill="#f1a9a0"/>
+<polygon points="155,43 173,26 177,53" fill="#e9b072"/><polygon points="160,44 171,35 173,47" fill="#f1a9a0"/>
+<circle cx="152" cy="68" r="26" fill="#e9b072"/>
+<path class="eyes-closed" d="M137 68 q5 5 10 0 M157 68 q5 5 10 0" stroke="#3a2a1a" fill="none" stroke-width="2.6" stroke-linecap="round"/>
+<g class="eyes-open"><circle cx="143" cy="66" r="4.2" fill="#3a2a1a"/><circle cx="162" cy="66" r="4.2" fill="#3a2a1a"/><circle cx="144.4" cy="64.6" r="1.3" fill="#fff"/><circle cx="163.4" cy="64.6" r="1.3" fill="#fff"/></g>
+<polygon points="148.5,75 155.5,75 152,79.5" fill="#d9777f"/>
+<path d="M152 79.5 q-4 5 -8 2 M152 79.5 q4 5 8 2" stroke="#3a2a1a" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+<path d="M134 76 l-14 -3 M134 80 l-14 3 M170 76 l14 -3 M170 80 l14 3" stroke="#3a2a1a" stroke-width="1.2" opacity=".5" stroke-linecap="round"/>
+</g>
+<g class="book"><path d="M108 112 l16 -4 l16 4 v10 l-16 -4 l-16 4z" fill="#fff" stroke="#3a2a1a" stroke-width="1.5" stroke-linejoin="round"/><path d="M124 108 v10" stroke="#3a2a1a" stroke-width="1.2"/></g>
+<text class="zzz" x="178" y="34">z</text><text class="zzz z2" x="190" y="22">z</text>
+</svg>
+<div id="catMsg"></div>
+</div>
 
 <style>
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
@@ -44,6 +93,13 @@ h1{font-size:26px;margin:0}
 .go{border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:650;background:var(--acc);color:var(--accink);min-height:56px}
 .go.stop{background:var(--stop);color:#fff}
 .rin{flex:1;min-width:0;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.lnk{background:none;border:0;color:var(--acc);font-size:14px;padding:6px 0;text-align:left}
+.man{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px}
+.man input{width:64px;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center}
+.mrow{display:flex;gap:8px;width:100%;margin-top:4px}
+.mrow button{flex:1;border-radius:10px;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}
+.mrow button:first-child{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+.row .x{background:none;border:0;color:var(--mute);padding:0 4px;font-size:13px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc);margin-right:6px}
 </style>
 <div class="grid" id="grid"></div>
@@ -83,6 +139,7 @@ const KEY = "timer-belajar-v1";
 const uid = () => Math.random().toString(36).slice(2, 9);
 let S = load();
 let editing = null;
+let adding = null;
 
 function load() {
   try {
@@ -126,6 +183,13 @@ function hm(ms) { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + 
 const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function nameOf(id) { const m = S.modules.find(m => m.id === id); return m ? m.name : "(modul dihapus)"; }
 
+function updateCat() {
+  const c = document.getElementById("cat"), on = !!S.running;
+  c.classList.toggle("awake", on);
+  document.getElementById("catMsg").textContent = on
+    ? "Kucingmu menemani belajar: " + nameOf(S.running.mod)
+    : "Kucingmu lagi tidur. Tekan Start untuk membangunkannya.";
+}
 function render() {
   const g = document.getElementById("grid");
   g.innerHTML = S.modules.map(m => {
@@ -138,9 +202,13 @@ function render() {
       <div class="clock" data-clock="${m.id}">${hms(total(m.id))}</div>
       <div class="lbl">total belajar modul ini</div>
       <button class="go ${on ? "stop" : ""}" data-go="${m.id}">${on ? "Stop" : "Start"}</button>
+      ${adding === m.id
+        ? `<div class="man"><input id="mh" type="number" min="0" max="24" inputmode="numeric" placeholder="0" aria-label="jam"><span>jam</span><input id="mm" type="number" min="0" max="999" inputmode="numeric" placeholder="0" aria-label="menit"><span>menit</span>
+           <div class="mrow"><button data-addok="${m.id}">Simpan</button><button data-addx="1">Batal</button></div></div>`
+        : `<button class="lnk" data-addm="${m.id}">+ Tambah waktu manual</button>`}
     </div>`;
   }).join("") || '<p class="note">Belum ada modul. Tambahkan di bawah.</p>';
-  renderLog(); tick();
+  renderLog(); tick(); updateCat();
 }
 function tick() {
   document.querySelectorAll("[data-clock]").forEach(el => el.textContent = hms(total(el.dataset.clock)));
@@ -153,7 +221,7 @@ function renderLog() {
   const el = document.getElementById("log");
   const rows = S.sessions.slice().reverse().slice(0, 30).map(s => {
     const d = new Date(s.start);
-    return `<div class="row"><span>${esc(nameOf(s.mod))}</span><span class="d">${d.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} ${pad(d.getHours())}:${pad(d.getMinutes())} · ${hm(s.end - s.start)}</span></div>`;
+    return `<div class="row"><span>${esc(nameOf(s.mod))}</span><span class="d">${d.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} ${pad(d.getHours())}:${pad(d.getMinutes())} · ${hm(s.end - s.start)}${s.manual ? " · manual" : ""} <button class="x" data-dels="${s.id}" aria-label="Hapus sesi">✕</button></span></div>`;
   });
   el.innerHTML = rows.join("") || '<div class="empty">Belum ada sesi. Tekan Start di salah satu modul.</div>';
 }
@@ -161,6 +229,15 @@ function renderLog() {
 /* ---- aksi ---- */
 document.getElementById("grid").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.addm) { adding = b.dataset.addm; render(); const i = document.getElementById("mh"); if (i) i.focus(); return; }
+  if (b.dataset.addx) { adding = null; render(); return; }
+  if (b.dataset.addok) {
+    const jam = parseInt(document.getElementById("mh").value, 10) || 0;
+    const mnt = parseInt(document.getElementById("mm").value, 10) || 0;
+    const menit = Math.min(Math.max(jam * 60 + mnt, 0), 1440);   // maksimal 24 jam sekali tambah
+    if (menit > 0) { const end = Date.now(); S.sessions.push({ id: uid(), mod: b.dataset.addok, start: end - menit * 60000, end, manual: true }); }
+    adding = null; save(); render(); return;
+  }
   if (b.dataset.go) { S.running && S.running.mod === b.dataset.go ? stop() : start(b.dataset.go); }
   if (b.dataset.ren) {
     editing = b.dataset.ren; render();
@@ -180,6 +257,11 @@ document.getElementById("grid").addEventListener("click", e => {
       save(); render();
     } else { b.dataset.sure = "1"; b.textContent = "Yakin?"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "Hapus"; }, 3000); }
   }
+});
+document.getElementById("log").addEventListener("click", e => {
+  const b = e.target.closest("button[data-dels]"); if (!b) return;
+  if (b.dataset.sure === "1") { S.sessions = S.sessions.filter(s => s.id !== b.dataset.dels); save(); render(); }
+  else { b.dataset.sure = "1"; b.textContent = "Yakin?"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "✕"; }, 3000); }
 });
 document.getElementById("addForm").addEventListener("submit", e => {
   e.preventDefault();
@@ -201,6 +283,11 @@ document.getElementById("resetBtn").addEventListener("click", e => {
 setInterval(tick, 1000);
 document.addEventListener("visibilitychange", tick);
 render();
+
+/* PWA: daftarkan service worker supaya bisa dipakai offline */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
 </script>
 </body>
 </html>
