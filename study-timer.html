@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Timer for Each Module</title>
+<meta name="claude:search" content="Aplikasi timer belajar: satu kartu per modul dengan tombol Start dan Stop, total waktu belajar tiap modul, dan riwayat sesi. Dibuat untuk tablet, mirip stopwatch atau time tracker seperti Toggl. Data tersimpan di browser.">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mute:#6b6a66;--line:#e3e1da;--acc:#2f6f5e;--accink:#fff;--stop:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#161715;--card:#222320;--ink:#f0efea;--mute:#a09f98;--line:#33342f;--acc:#5fb59f;--accink:#10201b;--stop:#e5675a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px;max-width:960px;margin-inline:auto}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+h1{font-size:26px;margin:0}
+.sub{color:var(--mute);margin:2px 0 0;font-size:14px}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 16px;text-align:right}
+.sum b{font-size:22px;font-variant-numeric:tabular-nums;display:block}
+.sum span{font-size:13px;color:var(--mute)}
+</style>
+<header>
+  <div>
+    <h1>Timer Belajar</h1>
+    <p class="sub">Tekan Start saat mulai belajar, Stop saat selesai. Total waktu tiap modul tercatat otomatis.</p>
+  </div>
+  <div class="sum"><span>Total hari ini</span><b id="today">0j 00m</b></div>
+</header>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.card.on{border-color:var(--acc)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.name{font-weight:650;font-size:18px;overflow-wrap:anywhere}
+.tools button{background:none;border:0;color:var(--mute);font-size:13px;padding:6px}
+.clock{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.lbl{font-size:13px;color:var(--mute);margin-top:-6px}
+.go{border:0;border-radius:14px;padding:16px;font-size:18px;font-weight:650;background:var(--acc);color:var(--accink);min-height:56px}
+.go.stop{background:var(--stop);color:#fff}
+.rin{flex:1;min-width:0;font:inherit;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc);margin-right:6px}
+</style>
+<div class="grid" id="grid"></div>
+
+<style>
+.add{display:flex;gap:10px;margin:18px 0}
+.add input{flex:1;min-width:0;font:inherit;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.add button{border:0;border-radius:12px;padding:0 20px;background:var(--ink);color:var(--bg);font-weight:600}
+.note{font-size:13px;color:var(--mute)}
+</style>
+<form class="add" id="addForm">
+  <input id="newName" placeholder="Tambah modul baru, mis. Kalkulus" maxlength="40" autocomplete="off">
+  <button type="submit">+ Tambah</button>
+</form>
+<p class="note" id="sampleNote">Modul di atas hanya contoh. Ganti nama (tombol Ubah) atau hapus sesuai modulmu.</p>
+
+<style>
+h2{font-size:18px;margin:26px 0 8px}
+.log{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-size:14px}
+.row:first-child{border-top:0}
+.row .d{color:var(--mute)}
+.empty{padding:14px;color:var(--mute);font-size:14px}
+.foot{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.foot button{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:14px}
+</style>
+<h2>Riwayat sesi</h2>
+<div class="log" id="log"></div>
+<div class="foot">
+  <button id="copyBtn" type="button">Salin rekap</button>
+  <button id="resetBtn" type="button">Hapus semua data</button>
+  <span class="note" id="msg" role="status"></span>
+</div>
+
+<script>
+const KEY = "timer-belajar-v1";
+const uid = () => Math.random().toString(36).slice(2, 9);
+let S = load();
+let editing = null;
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return {
+    modules: [{ id: uid(), name: "Modul A (contoh)" }, { id: uid(), name: "Modul B (contoh)" }, { id: uid(), name: "Modul C (contoh)" }],
+    sessions: [],   // {id, mod, start, end}  -> waktu dalam ms (Date.now())
+    running: null   // {mod, start}
+  };
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ---- inti: simpan JAM MULAI, hitung selisihnya ---- */
+function start(modId) {
+  if (S.running) stop();                       // satu timer aktif sekali waktu
+  S.running = { mod: modId, start: Date.now() };
+  save(); render();
+}
+function stop() {
+  if (!S.running) return;
+  const end = Date.now();
+  if (end - S.running.start >= 1000) S.sessions.push({ id: uid(), mod: S.running.mod, start: S.running.start, end });
+  S.running = null;
+  save(); render();
+}
+function total(modId) {
+  let t = S.sessions.filter(s => s.mod === modId).reduce((a, s) => a + (s.end - s.start), 0);
+  if (S.running && S.running.mod === modId) t += Date.now() - S.running.start;
+  return t;
+}
+
+/* ---- format & tampilan ---- */
+const pad = n => String(n).padStart(2, "0");
+function hms(ms) {
+  const s = Math.floor(ms / 1000);
+  return pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s % 3600 / 60)) + ":" + pad(s % 60);
+}
+function hm(ms) { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + "j " + pad(m % 60) + "m"; }
+const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function nameOf(id) { const m = S.modules.find(m => m.id === id); return m ? m.name : "(modul dihapus)"; }
+
+function render() {
+  const g = document.getElementById("grid");
+  g.innerHTML = S.modules.map(m => {
+    const on = S.running && S.running.mod === m.id;
+    return `<div class="card ${on ? "on" : ""}">
+      <div class="top">${editing === m.id
+        ? `<input id="renInput" class="rin" value="${esc(m.name)}" maxlength="40"><div class="tools"><button data-ok="${m.id}">Simpan</button></div>`
+        : `<div class="name">${on ? '<span class="dot"></span>' : ""}${esc(m.name)}</div>
+        <div class="tools"><button data-ren="${m.id}">Ubah</button><button data-del="${m.id}">Hapus</button></div>`}</div>
+      <div class="clock" data-clock="${m.id}">${hms(total(m.id))}</div>
+      <div class="lbl">total belajar modul ini</div>
+      <button class="go ${on ? "stop" : ""}" data-go="${m.id}">${on ? "Stop" : "Start"}</button>
+    </div>`;
+  }).join("") || '<p class="note">Belum ada modul. Tambahkan di bawah.</p>';
+  renderLog(); tick();
+}
+function tick() {
+  document.querySelectorAll("[data-clock]").forEach(el => el.textContent = hms(total(el.dataset.clock)));
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  let t = S.sessions.filter(s => s.end > d0.getTime()).reduce((a, s) => a + (s.end - Math.max(s.start, d0.getTime())), 0);
+  if (S.running) t += Date.now() - Math.max(S.running.start, d0.getTime());
+  document.getElementById("today").textContent = hm(t);
+}
+function renderLog() {
+  const el = document.getElementById("log");
+  const rows = S.sessions.slice().reverse().slice(0, 30).map(s => {
+    const d = new Date(s.start);
+    return `<div class="row"><span>${esc(nameOf(s.mod))}</span><span class="d">${d.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} ${pad(d.getHours())}:${pad(d.getMinutes())} · ${hm(s.end - s.start)}</span></div>`;
+  });
+  el.innerHTML = rows.join("") || '<div class="empty">Belum ada sesi. Tekan Start di salah satu modul.</div>';
+}
+
+/* ---- aksi ---- */
+document.getElementById("grid").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.go) { S.running && S.running.mod === b.dataset.go ? stop() : start(b.dataset.go); }
+  if (b.dataset.ren) {
+    editing = b.dataset.ren; render();
+    const inp = document.getElementById("renInput"); if (inp) { inp.focus(); inp.select(); }
+  }
+  if (b.dataset.ok) {
+    const n = document.getElementById("renInput").value.trim();
+    const m = S.modules.find(m => m.id === b.dataset.ok);
+    if (n) m.name = n.slice(0, 40);
+    editing = null; save(); render();
+  }
+  if (b.dataset.del) {
+    const m = S.modules.find(m => m.id === b.dataset.del);
+    if (b.dataset.sure === "1") {
+      if (S.running && S.running.mod === m.id) S.running = null;
+      S.modules = S.modules.filter(x => x.id !== m.id); S.sessions = S.sessions.filter(s => s.mod !== m.id);
+      save(); render();
+    } else { b.dataset.sure = "1"; b.textContent = "Yakin?"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "Hapus"; }, 3000); }
+  }
+});
+document.getElementById("addForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const i = document.getElementById("newName"), n = i.value.trim();
+  if (!n) return;
+  S.modules.push({ id: uid(), name: n.slice(0, 40) }); i.value = ""; save(); render();
+});
+document.getElementById("copyBtn").addEventListener("click", async () => {
+  const txt = S.modules.map(m => `${m.name}: ${hm(total(m.id))}`).join("\n");
+  const msg = document.getElementById("msg");
+  try { await navigator.clipboard.writeText(txt); msg.textContent = "Rekap tersalin."; } catch (e) { msg.textContent = "Gagal menyalin."; }
+});
+let sure = false;
+document.getElementById("resetBtn").addEventListener("click", e => {
+  if (!sure) { sure = true; e.target.textContent = "Klik lagi untuk hapus semua"; setTimeout(() => { sure = false; e.target.textContent = "Hapus semua data"; }, 3000); return; }
+  S.sessions = []; S.running = null; sure = false; e.target.textContent = "Hapus semua data"; save(); render();
+});
+
+setInterval(tick, 1000);
+document.addEventListener("visibilitychange", tick);
+render();
+</script>
+</body>
+</html>
