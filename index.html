@@ -102,6 +102,12 @@ h1{font-size:26px;margin:0}
 .row .x{background:none;border:0;color:var(--mute);padding:0 4px;font-size:13px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc);margin-right:6px}
 </style>
+<style>
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin-bottom:14px}
+.seg button{border:0;background:none;color:var(--mute);padding:8px 16px;border-radius:9px;font-size:14px;font-weight:600}
+.seg button.on{background:var(--acc);color:var(--accink)}
+</style>
+<div class="seg" id="seg" role="group" aria-label="Tampilan total"><button data-view="today">Hari ini</button><button data-view="all">Semua hari</button></div>
 <div class="grid" id="grid"></div>
 
 <style>
@@ -140,6 +146,8 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 let S = load();
 let editing = null;
 let adding = null;
+let view = "today";   // "today" = total hari ini (reset tiap tengah malam), "all" = semua hari
+try { const v = localStorage.getItem("timer-view"); if (v === "all" || v === "today") view = v; } catch (e) {}
 
 function load() {
   try {
@@ -167,9 +175,11 @@ function stop() {
   S.running = null;
   save(); render();
 }
+function dayStart() { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
 function total(modId) {
-  let t = S.sessions.filter(s => s.mod === modId).reduce((a, s) => a + (s.end - s.start), 0);
-  if (S.running && S.running.mod === modId) t += Date.now() - S.running.start;
+  const from = view === "today" ? dayStart() : 0;   // hanya hitung waktu setelah tengah malam
+  let t = S.sessions.filter(s => s.mod === modId && s.end > from).reduce((a, s) => a + (s.end - Math.max(s.start, from)), 0);
+  if (S.running && S.running.mod === modId) t += Date.now() - Math.max(S.running.start, from);
   return t;
 }
 
@@ -200,7 +210,7 @@ function render() {
         : `<div class="name">${on ? '<span class="dot"></span>' : ""}${esc(m.name)}</div>
         <div class="tools"><button data-ren="${m.id}">Ubah</button><button data-del="${m.id}">Hapus</button></div>`}</div>
       <div class="clock" data-clock="${m.id}">${hms(total(m.id))}</div>
-      <div class="lbl">total belajar modul ini</div>
+      <div class="lbl">${view === "today" ? "belajar hari ini" : "total semua hari"}</div>
       <button class="go ${on ? "stop" : ""}" data-go="${m.id}">${on ? "Stop" : "Start"}</button>
       ${adding === m.id
         ? `<div class="man"><input id="mh" type="number" min="0" max="24" inputmode="numeric" placeholder="0" aria-label="jam"><span>jam</span><input id="mm" type="number" min="0" max="999" inputmode="numeric" placeholder="0" aria-label="menit"><span>menit</span>
@@ -208,6 +218,7 @@ function render() {
         : `<button class="lnk" data-addm="${m.id}">+ Tambah waktu manual</button>`}
     </div>`;
   }).join("") || '<p class="note">Belum ada modul. Tambahkan di bawah.</p>';
+  document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.view === view));
   renderLog(); tick(); updateCat();
 }
 function tick() {
@@ -227,6 +238,12 @@ function renderLog() {
 }
 
 /* ---- aksi ---- */
+document.getElementById("seg").addEventListener("click", e => {
+  const b = e.target.closest("button[data-view]"); if (!b) return;
+  view = b.dataset.view;
+  try { localStorage.setItem("timer-view", view); } catch (e) {}
+  render();
+});
 document.getElementById("grid").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.addm) { adding = b.dataset.addm; render(); const i = document.getElementById("mh"); if (i) i.focus(); return; }
@@ -270,7 +287,7 @@ document.getElementById("addForm").addEventListener("submit", e => {
   S.modules.push({ id: uid(), name: n.slice(0, 40) }); i.value = ""; save(); render();
 });
 document.getElementById("copyBtn").addEventListener("click", async () => {
-  const txt = S.modules.map(m => `${m.name}: ${hm(total(m.id))}`).join("\n");
+  const txt = (view === "today" ? "Rekap hari ini" : "Rekap semua hari") + "\n" + S.modules.map(m => `${m.name}: ${hm(total(m.id))}`).join("\n");
   const msg = document.getElementById("msg");
   try { await navigator.clipboard.writeText(txt); msg.textContent = "Rekap tersalin."; } catch (e) { msg.textContent = "Gagal menyalin."; }
 });

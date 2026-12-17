@@ -1,5 +1,5 @@
 // Service worker: simpan file aplikasi di cache supaya bisa dibuka tanpa internet.
-const CACHE = "timer-belajar-v3";
+const CACHE = "timer-belajar-v4";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
